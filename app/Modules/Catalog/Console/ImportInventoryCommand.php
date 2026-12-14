@@ -28,7 +28,7 @@ use Illuminate\Support\Str;
 final class ImportInventoryCommand extends Command
 {
     protected $signature = 'catalog:import-inventory
-        {file=storage/app/imports/inventaire_2026-12-14.csv : CSV file, absolute or relative to the project root}
+        {file=database/data/inventaire_2026-12-14.csv : CSV file, absolute or relative to the project root}
         {--markup=0 : Margin in percent added on the purchase price to get the selling price}
         {--publish : Create products and offers as published instead of draft}
         {--dry-run : Only show what would be imported}';

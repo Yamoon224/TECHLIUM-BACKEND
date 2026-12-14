@@ -46,8 +46,20 @@ class ProductAdminController extends Controller
     {
         $perPage = max(1, min($request->integer('per_page', 20), 100));
 
+        // Every word must match the name, the brand or a SKU, in any order (like the storefront search).
+        $words = preg_split('/\s+/', trim($request->string('search')->toString()), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
         $products = Product::query()
             ->with(['variants.offers', 'images'])
+            ->when($words !== [], function ($query) use ($words) {
+                foreach ($words as $word) {
+                    $term = '%'.addcslashes($word, '%_\\').'%';
+                    $query->where(fn ($q) => $q->where('name', 'like', $term)
+                        ->orWhere('name_en', 'like', $term)
+                        ->orWhere('brand', 'like', $term)
+                        ->orWhereHas('variants', fn ($variants) => $variants->where('sku', 'like', $term)));
+                }
+            })
             ->orderByDesc('id')
             ->paginate($perPage);
 

@@ -48,6 +48,27 @@ it('lists products of every status for a catalog admin', function () {
         ->assertJsonCount(3, 'data');
 });
 
+it('paginates the admin list and filters it by brand, name or SKU words', function () {
+    Product::factory()->create(['brand' => 'Samsung', 'name' => 'Galaxy A55']);
+    Product::factory()->create(['brand' => 'Apple', 'name' => 'iPhone 15']);
+    $bySku = Product::factory()->create(['brand' => 'Lenovo', 'name' => 'ThinkPad']);
+    ProductVariant::factory()->create(['product_id' => $bySku->id, 'sku' => 'LNV-TP-001']);
+
+    $admin = anotherCatalogAdminUser();
+
+    $this->actingAs($admin, 'sanctum')->getJson('/api/v1/admin/products?per_page=2')
+        ->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('meta.total', 3)->assertJsonPath('meta.last_page', 2);
+
+    $this->actingAs($admin, 'sanctum')->getJson('/api/v1/admin/products?search=samsung+a55')
+        ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Galaxy A55');
+
+    $this->actingAs($admin, 'sanctum')->getJson('/api/v1/admin/products?search=LNV-TP')
+        ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.brand', 'Lenovo');
+
+    $this->actingAs($admin, 'sanctum')->getJson('/api/v1/admin/products?search=nothing-matches')
+        ->assertOk()->assertJsonCount(0, 'data');
+});
+
 it('caps per_page and clamps a non-positive value to 1', function () {
     Product::factory()->count(3)->create();
 

@@ -8,6 +8,7 @@ use App\Modules\Catalog\Application\Images\FreeImageFinder;
 use App\Modules\Catalog\Infrastructure\Models\Product;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Throwable;
@@ -30,6 +31,12 @@ final class FetchProductImagesCommand extends Command
 
     public function handle(FreeImageFinder $finder): int
     {
+        if (! Schema::hasColumns('product_images', ['license', 'author', 'source_url'])) {
+            $this->error('The product_images table lacks the attribution columns. Run "php artisan migrate" first.');
+
+            return self::FAILURE;
+        }
+
         $count = max(1, (int) $this->option('count'));
         $minWidth = max(300, (int) $this->option('min-width'));
         $dry = (bool) $this->option('dry-run');
@@ -125,13 +132,21 @@ final class FetchProductImagesCommand extends Command
         }
 
         Storage::disk('public')->put($path, $body);
-        $product->images()->create([
-            'path' => $path,
-            'position' => $product->images()->exists() ? (int) $product->images()->max('position') + 1 : 0,
-            'license' => Str::limit($c['license'], 250, ''),
-            'author' => Str::limit($c['author'], 250, ''),
-            'source_url' => Str::limit($c['source'], 500, ''),
-        ]);
+
+        try {
+            $product->images()->create([
+                'path' => $path,
+                'position' => $product->images()->exists() ? (int) $product->images()->max('position') + 1 : 0,
+                'license' => Str::limit($c['license'], 250, ''),
+                'author' => Str::limit($c['author'], 250, ''),
+                'source_url' => Str::limit($c['source'], 500, ''),
+            ]);
+        } catch (Throwable $e) {
+            // Never leave a file on disk that no row points to.
+            Storage::disk('public')->delete($path);
+
+            throw $e;
+        }
 
         return true;
     }

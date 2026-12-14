@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Catalog\Console;
 
 use App\Modules\Catalog\Domain\ConditionState;
+use App\Modules\Catalog\Domain\InventoryBrandResolver;
 use App\Modules\Catalog\Domain\InventoryCategorizer;
 use App\Modules\Catalog\Domain\OfferStatus;
 use App\Modules\Catalog\Domain\ProductStatus;
@@ -67,15 +68,21 @@ final class ImportInventoryCommand extends Command
 
         $created = 0;
         $skipped = 0;
+        $rebranded = 0;
 
-        DB::transaction(function () use ($rows, $markup, $publish, &$created, &$skipped): void {
+        DB::transaction(function () use ($rows, $markup, $publish, &$created, &$skipped, &$rebranded): void {
             /** @var array<string, Category> $categories */
             $categories = [];
 
             foreach ($rows as $r) {
                 $sku = $r['barcode'] !== '' ? $r['barcode'] : 'INV-'.strtoupper(substr(md5($r['name']), 0, 10));
 
-                if (ProductVariant::where('sku', $sku)->exists()) {
+                $existing = ProductVariant::where('sku', $sku)->first();
+
+                if ($existing !== null) {
+                    // Already imported (possibly with the old "first word" brand): only fix the brand.
+                    $brand = InventoryBrandResolver::resolve($r['name']);
+                    $rebranded += Product::whereKey($existing->product_id)->where('brand', '!=', $brand)->update(['brand' => $brand]);
                     $skipped++;
 
                     continue;
@@ -90,7 +97,7 @@ final class ImportInventoryCommand extends Command
 
                 $product = Product::create([
                     'category_id' => $category->id,
-                    'brand' => Str::title(Str::before($r['name'], ' ')),
+                    'brand' => InventoryBrandResolver::resolve($r['name']),
                     'name' => $r['name'],
                     'slug' => $this->uniqueSlug($r['name']),
                     'condition_state' => ConditionState::Neuf,
@@ -131,7 +138,7 @@ final class ImportInventoryCommand extends Command
             }
         });
 
-        $this->info("Done: {$created} product(s) created, {$skipped} skipped (already present).");
+        $this->info("Done: {$created} product(s) created, {$skipped} skipped (already present), {$rebranded} brand(s) corrected.");
 
         return self::SUCCESS;
     }

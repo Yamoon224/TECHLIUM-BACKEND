@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Storage;
  */
 class ProductImage extends Model
 {
-    protected $fillable = ['product_id', 'path', 'position'];
+    protected $fillable = ['product_id', 'path', 'position', 'license', 'author', 'source_url'];
 
     public function url(): string
     {

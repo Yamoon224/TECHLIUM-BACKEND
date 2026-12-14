@@ -13,6 +13,7 @@ use App\Modules\Catalog\Application\Gateways\EloquentInventoryGateway;
 use App\Modules\Catalog\Application\Gateways\EloquentProductLookup;
 use App\Modules\Catalog\Application\Gateways\EloquentVendorOfferGateway;
 use App\Modules\Catalog\Application\Dashboard\CatalogSection;
+use App\Modules\Catalog\Console\ImportInventoryCommand;
 use App\Modules\Catalog\Console\PurgeProductsCommand;
 use App\Modules\Shared\Dashboard\DashboardSection;
 use Illuminate\Support\ServiceProvider;
@@ -34,7 +35,7 @@ class CatalogModuleServiceProvider extends ServiceProvider
         $this->loadMigrationsFrom(__DIR__.'/database/migrations');
 
         if ($this->app->runningInConsole()) {
-            $this->commands([PurgeProductsCommand::class]);
+            $this->commands([PurgeProductsCommand::class, ImportInventoryCommand::class]);
         }
     }
 }

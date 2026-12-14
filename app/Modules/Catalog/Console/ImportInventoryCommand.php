@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Catalog\Console;
 
 use App\Modules\Catalog\Domain\ConditionState;
+use App\Modules\Catalog\Domain\InventoryCategorizer;
 use App\Modules\Catalog\Domain\OfferStatus;
 use App\Modules\Catalog\Domain\ProductStatus;
 use App\Modules\Catalog\Infrastructure\Models\Category;
@@ -28,7 +29,6 @@ final class ImportInventoryCommand extends Command
 {
     protected $signature = 'catalog:import-inventory
         {file=storage/app/imports/inventaire_2026-12-14.csv : CSV file, absolute or relative to the project root}
-        {--category=Inventaire importé : Category name (created if missing)}
         {--markup=0 : Margin in percent added on the purchase price to get the selling price}
         {--publish : Create products and offers as published instead of draft}
         {--dry-run : Only show what would be imported}';
@@ -53,11 +53,14 @@ final class ImportInventoryCommand extends Command
         $this->info(count($rows).' row(s) read from '.$path);
 
         if ($dry) {
-            $this->table(['Barcode', 'Name', 'Qty', 'Purchase', 'Sale'], array_map(
-                fn (array $r) => [$r['barcode'] ?: '-', Str::limit($r['name'], 50), $r['qty'], $r['price'], $this->salePrice($r['price'], $markup)],
-                array_slice($rows, 0, 20),
-            ));
-            $this->info('Dry run: nothing was written (showing the first 20 rows).');
+            $perCategory = [];
+            foreach ($rows as $r) {
+                $name = InventoryCategorizer::categorize($r['name']);
+                $perCategory[$name] = ($perCategory[$name] ?? 0) + 1;
+            }
+            arsort($perCategory);
+            $this->table(['Category', 'Products'], array_map(fn ($n, $c) => [$n, $c], array_keys($perCategory), $perCategory));
+            $this->info('Dry run: nothing was written.');
 
             return self::SUCCESS;
         }
@@ -66,10 +69,8 @@ final class ImportInventoryCommand extends Command
         $skipped = 0;
 
         DB::transaction(function () use ($rows, $markup, $publish, &$created, &$skipped): void {
-            $category = Category::firstOrCreate(
-                ['slug' => Str::slug((string) $this->option('category'))],
-                ['name' => (string) $this->option('category'), 'position' => 0, 'is_active' => true],
-            );
+            /** @var array<string, Category> $categories */
+            $categories = [];
 
             foreach ($rows as $r) {
                 $sku = $r['barcode'] !== '' ? $r['barcode'] : 'INV-'.strtoupper(substr(md5($r['name']), 0, 10));
@@ -79,6 +80,13 @@ final class ImportInventoryCommand extends Command
 
                     continue;
                 }
+
+                $categoryName = InventoryCategorizer::categorize($r['name']);
+                // Reuses the existing storefront category (same slug), creates it only if missing.
+                $category = $categories[$categoryName] ??= Category::firstOrCreate(
+                    ['slug' => Str::slug($categoryName)],
+                    ['name' => $categoryName, 'position' => 0, 'is_active' => true],
+                );
 
                 $product = Product::create([
                     'category_id' => $category->id,

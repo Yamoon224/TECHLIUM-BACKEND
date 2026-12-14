@@ -15,7 +15,7 @@ class ShopController extends Controller
 {
     #[OA\Get(
         path: '/shop',
-        summary: 'Informations publiques de la boutique : contacts, adresse, carte, TikTok, livraison, barre défilante, paiements',
+        summary: 'Informations publiques de la boutique : contacts, adresse, carte, réseaux (Instagram, TikTok, Facebook), livraison, barre défilante, paiements',
         tags: ['Support'],
         responses: [new OA\Response(response: 200, description: 'Informations de la boutique')],
     )]
@@ -47,6 +47,8 @@ class ShopController extends Controller
             'address' => $filled($shop->address),
             'location' => $hasPoint ? ['latitude' => $shop->latitude, 'longitude' => $shop->longitude] : null,
             'tiktok_url' => $filled($shop->tiktok_url),
+            'instagram_url' => $filled($shop->instagram_url),
+            'facebook_url' => $filled($shop->facebook_url),
             'delivery_info' => $filled($pick($shop->delivery_info, $shop->delivery_info_en)),
             'topbar_messages' => $messages,
             'payment_methods' => $shop->payment_methods ?? ShopSetting::PAYMENT_METHODS,

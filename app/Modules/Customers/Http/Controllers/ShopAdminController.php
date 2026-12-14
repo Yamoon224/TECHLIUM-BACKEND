@@ -41,7 +41,7 @@ class ShopAdminController extends Controller
         $data = $request->validated();
 
         // An emptied field is stored as null, not as an empty string.
-        foreach (['phone', 'whatsapp', 'email', 'hours', 'address', 'tiktok_url', 'delivery_info', 'delivery_info_en'] as $field) {
+        foreach (['phone', 'whatsapp', 'email', 'hours', 'address', 'tiktok_url', 'instagram_url', 'facebook_url', 'delivery_info', 'delivery_info_en'] as $field) {
             if (array_key_exists($field, $data)) {
                 $data[$field] = trim((string) $data[$field]) === '' ? null : trim((string) $data[$field]);
             }
@@ -73,6 +73,8 @@ class ShopAdminController extends Controller
             'latitude' => $shop->latitude,
             'longitude' => $shop->longitude,
             'tiktok_url' => $shop->tiktok_url,
+            'instagram_url' => $shop->instagram_url,
+            'facebook_url' => $shop->facebook_url,
             'delivery_info' => $shop->delivery_info,
             'delivery_info_en' => $shop->delivery_info_en,
             'topbar_messages' => $shop->topbar_messages ?? [],

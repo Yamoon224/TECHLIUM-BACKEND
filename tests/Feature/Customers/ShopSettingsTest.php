@@ -86,6 +86,27 @@ it('stores an emptied field as nothing and hides it', function () {
     $this->getJson('/api/v1/shop')->assertJsonPath('tiktok_url', null);
 });
 
+it('saves the three social pages, serves the filled ones and hides an emptied one', function () {
+    Sanctum::actingAs(shopManager());
+
+    $this->putJson('/api/v1/admin/shop', [
+        'instagram_url' => 'https://www.instagram.com/techlium',
+        'tiktok_url' => 'https://www.tiktok.com/@techliumgroupe0',
+        'facebook_url' => 'https://www.facebook.com/techlium',
+    ])->assertOk()->assertJsonPath('instagram_url', 'https://www.instagram.com/techlium');
+
+    $this->getJson('/api/v1/shop')
+        ->assertJsonPath('instagram_url', 'https://www.instagram.com/techlium')
+        ->assertJsonPath('tiktok_url', 'https://www.tiktok.com/@techliumgroupe0')
+        ->assertJsonPath('facebook_url', 'https://www.facebook.com/techlium');
+
+    $this->putJson('/api/v1/admin/shop', ['facebook_url' => ' '])->assertOk();
+    $this->getJson('/api/v1/shop')->assertJsonPath('facebook_url', null)->assertJsonPath('instagram_url', 'https://www.instagram.com/techlium');
+
+    $this->putJson('/api/v1/admin/shop', ['instagram_url' => 'http://insecure.example'])->assertUnprocessable()->assertJsonValidationErrors('instagram_url');
+    $this->putJson('/api/v1/admin/shop', ['facebook_url' => 'javascript:alert(1)'])->assertUnprocessable()->assertJsonValidationErrors('facebook_url');
+});
+
 it('refuses a map point with only one coordinate, an unknown payment method or an unsafe link', function () {
     Sanctum::actingAs(shopManager());
 

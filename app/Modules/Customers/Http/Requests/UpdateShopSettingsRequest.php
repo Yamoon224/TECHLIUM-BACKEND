@@ -30,6 +30,8 @@ class UpdateShopSettingsRequest extends FormRequest
             'latitude' => ['nullable', 'required_with:longitude', 'numeric', 'between:-90,90'],
             'longitude' => ['nullable', 'required_with:latitude', 'numeric', 'between:-180,180'],
             'tiktok_url' => ['nullable', 'url:https', 'max:255'],
+            'instagram_url' => ['nullable', 'url:https', 'max:255'],
+            'facebook_url' => ['nullable', 'url:https', 'max:255'],
             'delivery_info' => ['nullable', 'string', 'max:1000'],
             'delivery_info_en' => ['nullable', 'string', 'max:1000'],
             'topbar_messages' => ['nullable', 'array', 'max:8'],

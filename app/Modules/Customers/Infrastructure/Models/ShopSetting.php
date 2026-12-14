@@ -19,6 +19,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property float|null $latitude
  * @property float|null $longitude
  * @property string|null $tiktok_url
+ * @property string|null $instagram_url
+ * @property string|null $facebook_url
  * @property string|null $delivery_info
  * @property string|null $delivery_info_en
  * @property list<array{fr: string, en: string|null}>|null $topbar_messages
@@ -31,7 +33,7 @@ class ShopSetting extends Model
 
     protected $fillable = [
         'phone', 'whatsapp', 'email', 'hours', 'address', 'latitude', 'longitude', 'tiktok_url',
-        'delivery_info', 'delivery_info_en', 'topbar_messages', 'payment_methods',
+        'instagram_url', 'facebook_url', 'delivery_info', 'delivery_info_en', 'topbar_messages', 'payment_methods',
     ];
 
     protected function casts(): array

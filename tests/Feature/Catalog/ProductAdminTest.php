@@ -286,3 +286,52 @@ it('serves the gallery on the public catalogue, empty when there is none', funct
     $list = $this->getJson('/api/v1/catalog/products')->assertOk()->json('data');
     expect(collect($list)->firstWhere('id', $with->id)['image_url'])->toBeString();
 });
+
+it('deletes a product for good, with its offers, reviews, stock movements and photo files', function () {
+    Illuminate\Support\Facades\Storage::fake('public');
+    $product = Product::factory()
+        ->has(ProductVariant::factory()->has(Offer::factory(), 'offers'), 'variants')
+        ->create();
+    addPhoto($product);
+    addPhoto($product, photo('b.png'));
+    $paths = $product->images()->pluck('path')->all();
+    $offer = $product->variants->first()->offers->first();
+    App\Modules\Customers\Infrastructure\Models\Review::factory()->create(['product_id' => $product->id]);
+    App\Modules\Inventory\Infrastructure\Models\StockMovement::factory()->create(['offer_id' => $offer->id]);
+
+    $this->actingAs(anotherCatalogAdminUser(), 'sanctum')
+        ->deleteJson("/api/v1/admin/products/{$product->id}/permanent")
+        ->assertNoContent();
+
+    Illuminate\Support\Facades\Storage::disk('public')->assertMissing($paths);
+    $this->assertDatabaseCount('products', 0);
+    $this->assertDatabaseCount('product_variants', 0);
+    $this->assertDatabaseCount('offers', 0);
+    $this->assertDatabaseCount('product_images', 0);
+    $this->assertDatabaseCount('reviews', 0);
+    $this->assertDatabaseCount('stock_movements', 0);
+});
+
+it('keeps a photo file that another product still shows', function () {
+    Illuminate\Support\Facades\Storage::fake('public');
+    [$gone, $kept] = Product::factory()->count(2)->create()->all();
+    Illuminate\Support\Facades\Storage::disk('public')->put('products/shared.jpg', 'x');
+    $gone->images()->create(['path' => 'products/shared.jpg', 'position' => 0]);
+    $kept->images()->create(['path' => 'products/shared.jpg', 'position' => 0]);
+
+    $this->actingAs(anotherCatalogAdminUser(), 'sanctum')
+        ->deleteJson("/api/v1/admin/products/{$gone->id}/permanent")
+        ->assertNoContent();
+
+    Illuminate\Support\Facades\Storage::disk('public')->assertExists('products/shared.jpg');
+});
+
+it('restricts permanent deletion to catalogue staff', function () {
+    $product = Product::factory()->create();
+    $client = User::factory()->create();
+    $client->assignRole(Role::Client->value);
+
+    $this->deleteJson("/api/v1/admin/products/{$product->id}/permanent")->assertUnauthorized();
+    $this->actingAs($client, 'sanctum')->deleteJson("/api/v1/admin/products/{$product->id}/permanent")->assertForbidden();
+    $this->assertDatabaseCount('products', 1);
+});

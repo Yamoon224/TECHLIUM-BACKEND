@@ -58,13 +58,19 @@ class AnnouncementAdminController extends Controller
     public function update(AnnouncementRequest $request, Announcement $announcement): AnnouncementResource
     {
         $data = $this->fields($request);
+        $replaced = null;
 
         if ($request->hasFile('image')) {
             $data['path'] = $request->file('image')->storePublicly('announcements', 'public');
-            Storage::disk('public')->delete($announcement->path);
+            $replaced = $announcement->path;
         }
 
         $announcement->update($data);
+
+        // The replaced image leaves the server only once the new one is recorded.
+        if ($replaced !== null) {
+            Storage::disk('public')->delete($replaced);
+        }
 
         return new AnnouncementResource($announcement->refresh());
     }

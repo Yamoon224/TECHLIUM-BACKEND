@@ -54,17 +54,23 @@ class ProcurementReportController extends Controller
     {
         $rows = OfferCost::query()->orderBy('offer_id')->limit(500)->get()->map(function (OfferCost $cost) {
             $offer = $this->inventory->find($cost->offer_id);
-            $stock = $offer?->stockQuantity ?? 0;
+
+            // The product was deleted: the cost is kept for later returns, but there is no stock to value.
+            if ($offer === null) {
+                return null;
+            }
+
+            $stock = $offer->stockQuantity;
 
             return [
                 'offer_id' => $cost->offer_id,
-                'product' => $offer ? trim($offer->brand.' '.$offer->productName) : 'Offre #'.$cost->offer_id,
-                'sku' => $offer?->sku,
+                'product' => trim($offer->brand.' '.$offer->productName),
+                'sku' => $offer->sku,
                 'stock' => $stock,
                 'average_cost' => $cost->average_cost_amount,
                 'value' => $stock * $cost->average_cost_amount,
             ];
-        });
+        })->filter()->values();
 
         return response()->json([
             'currency' => 'XOF',

@@ -6,6 +6,7 @@ namespace App\Modules\Catalog\Console;
 
 use App\Modules\Catalog\Application\Images\FreeImageFinder;
 use App\Modules\Catalog\Infrastructure\Models\Product;
+use App\Modules\Catalog\Infrastructure\Models\ProductImage;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
@@ -143,7 +144,7 @@ final class FetchProductImagesCommand extends Command
             ]);
         } catch (Throwable $e) {
             // Never leave a file on disk that no row points to.
-            Storage::disk('public')->delete($path);
+            ProductImage::deleteUnusedFiles([$path]);
 
             throw $e;
         }

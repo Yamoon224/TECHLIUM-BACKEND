@@ -26,6 +26,21 @@ class ProductImage extends Model
     }
 
     /**
+     * Removes photo files from the server, once their rows are gone. A file another row still
+     * shows is kept (two products of the same name can share a downloaded photo).
+     *
+     * @param  list<string>  $paths
+     */
+    public static function deleteUnusedFiles(array $paths): void
+    {
+        $unused = array_diff($paths, static::query()->whereIn('path', $paths)->pluck('path')->all());
+
+        if ($unused !== []) {
+            Storage::disk('public')->delete(array_values($unused));
+        }
+    }
+
+    /**
      * @return BelongsTo<Product, $this>
      */
     public function product(): BelongsTo

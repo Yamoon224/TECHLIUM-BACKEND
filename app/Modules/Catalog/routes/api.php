@@ -28,6 +28,7 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'can:manage-catalog'])->grou
     Route::post('/products', [ProductAdminController::class, 'store']);
     Route::put('/products/{product}', [ProductAdminController::class, 'update']);
     Route::delete('/products/{product}', [ProductAdminController::class, 'destroy']);
+    Route::delete('/products/{product}/permanent', [ProductAdminController::class, 'destroyPermanently']);
     Route::post('/products/{product}/images', [ProductAdminController::class, 'addImage']);
     Route::post('/products/{product}/images/{image}/cover', [ProductAdminController::class, 'setCover']);
     Route::delete('/products/{product}/images/{image}', [ProductAdminController::class, 'deleteImage']);

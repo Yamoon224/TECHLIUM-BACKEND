@@ -11,14 +11,15 @@ use App\Modules\Catalog\Http\Requests\Admin\UploadProductImageRequest;
 use App\Modules\Catalog\Http\Resources\Admin\ProductResource;
 use App\Modules\Catalog\Infrastructure\Models\Offer;
 use App\Modules\Catalog\Infrastructure\Models\Product;
+use App\Modules\Catalog\Infrastructure\Models\ProductImage;
 use App\Modules\Catalog\Infrastructure\Models\ProductVariant;
+use App\Modules\Shared\Events\ProductDeleted;
 use App\Modules\Shared\ValueObjects\Currency;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use OpenApi\Attributes as OA;
 
@@ -179,8 +180,8 @@ class ProductAdminController extends Controller
     {
         $photo = $product->images()->findOrFail($image);
 
-        Storage::disk('public')->delete($photo->path);
         $photo->delete();
+        ProductImage::deleteUnusedFiles([$photo->path]);
 
         return new ProductResource($product->load(['variants.offers', 'images']));
     }
@@ -239,6 +240,34 @@ class ProductAdminController extends Controller
         $product->load(['variants.offers', 'images']);
 
         return new ProductResource($product);
+    }
+
+    #[OA\Delete(
+        path: '/admin/products/{product}/permanent',
+        summary: 'Supprime définitivement un produit, ses photos (fichiers compris), ses avis et ses mouvements de stock',
+        security: [['sanctum' => []]],
+        tags: ['Catalog Admin'],
+        responses: [new OA\Response(response: 204, description: 'Produit supprimé')],
+    )]
+    public function destroyPermanently(Product $product): JsonResponse
+    {
+        $paths = $product->images()->pluck('path')->all();
+
+        DB::transaction(function () use ($product) {
+            $offers = Offer::query()->whereIn('product_variant_id', $product->variants()->pluck('id'));
+
+            event(new ProductDeleted($product->id, $offers->pluck('id')->all()));
+
+            $offers->delete();
+            $product->variants()->delete();
+            $product->images()->delete();
+            $product->delete();
+        });
+
+        // The files go once the rows are gone, so a failed delete never leaves rows pointing at nothing.
+        ProductImage::deleteUnusedFiles($paths);
+
+        return response()->json(null, 204);
     }
 
     /**
